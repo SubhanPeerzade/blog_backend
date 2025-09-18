@@ -90,11 +90,19 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Get single blog
-router.get("/:id", async (req, res) => {
+// Get single blog (increment views if viewer is not owner)
+router.get("/:id", protect, async (req, res) => {
   try {
-    const blog = await Blog.findById(req.params.id).populate("user", "name");
+    let blog = await Blog.findById(req.params.id);
     if (!blog) return res.status(404).json({ msg: "Not found" });
+
+    if (blog.user && blog.user.toString() !== req.user) {
+      await Blog.updateOne({ _id: blog._id }, { $inc: { views: 1 } });
+      // reflect increment locally without requerying
+      blog.views = (blog.views || 0) + 1;
+    }
+
+    await blog.populate("user", "name");
     res.json(blog);
   } catch (err) {
     res.status(400).json({ error: "Invalid id" });
